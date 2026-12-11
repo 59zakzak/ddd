@@ -1001,7 +1001,7 @@ let DB=null,BASE=null,PBASE=null,cloudReady=false,flushT=null;const dirty=new Se
 function loadLocal(){try{const r=localStorage.getItem(LS);if(r)S=normalize(JSON.parse(r))}catch(e){}try{const p=localStorage.getItem(LSP);if(p)PHOTOS=JSON.parse(p)||{}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function savePhotosLocal(){if(DB)return;try{localStorage.setItem(LSP,JSON.stringify(PHOTOS))}catch(e){toast('이 브라우저 저장 공간이 가득 찼어요. 로그인하면 더 많이 저장할 수 있어요.')}}
-function touch(id){try{rtTouchHook()}catch(e){}try{if(id&&id[0]==='w')ixAutoSoon(id)}catch(e){}dirty.add(id);saveLocal();clearTimeout(flushT);flushT=setTimeout(flush,600);memberSyncSoon()}
+function touch(id){try{rtTouchHook()}catch(e){}try{if(id&&id[0]==='w'){ixAutoEdit=true;ixAutoSoon(id)}}catch(e){}dirty.add(id);saveLocal();clearTimeout(flushT);flushT=setTimeout(flush,600);memberSyncSoon()}
 async function flush(){
   if(!DB||!cloudReady)return;
   const ids=[...dirty];dirty.clear();ids.forEach(i=>inflight.add(i));
@@ -1092,7 +1092,7 @@ function startUserData(){
       if(dirty.size)flush();
     }
     saveLocal();
-    if(!shown){shown=true;afterReady();syncMember()}
+    if(!shown){shown=true;afterReady();syncMember();if(!ixBootData){ixBootData=true;try{ixAutoBoot()}catch(e){}}}
     else if(!dragging&&$('#modal').hidden)renderSoft();
   },err=>console.warn('db',err));
   const pcol=PBASE.slice(0,-1);
@@ -3124,7 +3124,7 @@ let ITEMS={},itemsUnsub=null,ixMaps=[];
 const API=()=>window.DDD_API||{};
 function startItems(){
   if(itemsUnsub)return;
-  if(DB&&BASE){itemsUnsub=DB.collection(BASE+'ix/items').onSnapshot(s=>{const n={};for(const d of s.docs)if(d.exists)n[d.id]=clone(d.data()||{});ITEMS=n;ITEMS_READY=true;if(AUTH.state==='ready'&&$('#modal').hidden&&!dragging&&(UI.view==='interest'||UI.view==='day'))renderSoft()},()=>{});}
+  if(DB&&BASE){itemsUnsub=DB.collection(BASE+'ix/items').onSnapshot(s=>{const n={};for(const d of s.docs)if(d.exists)n[d.id]=clone(d.data()||{});ITEMS=n;ITEMS_READY=true;if(!ixBootItems){ixBootItems=true;try{ixAutoBoot()}catch(e){}}if(AUTH.state==='ready'&&$('#modal').hidden&&!dragging&&(UI.view==='interest'||UI.view==='day'))renderSoft()},()=>{});}
   else{try{ITEMS=JSON.parse(localStorage.getItem('pds-items')||'{}')||{}}catch(e){}ITEMS_READY=true;itemsUnsub=()=>{}}
 }
 async function putItem(it){it.updatedAt=Date.now();ITEMS[it.id]=it;
@@ -3133,7 +3133,7 @@ async function putItem(it){it.updatedAt=Date.now();ITEMS[it.id]=it;
 async function dropItem(id){delete ITEMS[id];if(DB&&BASE){try{await DB.doc(BASE+'ix/items/'+id).delete()}catch(e){}}else{try{localStorage.setItem('pds-items',JSON.stringify(ITEMS))}catch(e){}}}
 
 /* ---------- 시간표 → 관심사 자동 기록 ---------- */
-var ITEMS_READY=false,ixAutoT=null,ixAutoWeeks=new Set(),ixAutoBusy=false;
+var ITEMS_READY=false,ixAutoT=null,ixAutoWeeks=new Set(),ixAutoBusy=false,ixAutoEdit=false,ixAutoNoDel=false,ixAutoIgnoreFrom=false,ixBootItems=false,ixBootData=false;
 const IXAUTO_DEF={book:'독서, 책 읽기, 책읽기, 책 읽, 책읽',screen:'영화, 드라마',exercise:'운동, 수영, 달리기, 러닝, 걷기, 산책, 자전거, 등산'};
 const IXAUTO_SPORT=[['swim',['수영']],['run',['달리기','러닝','조깅']],['bike',['자전거','라이딩']],['hike',['등산','하이킹']],['walk',['걷기','산책','걷']]];
 const normT=t=>String(t==null?'':t).replace(/\s+/g,'').toLowerCase();
@@ -3147,15 +3147,41 @@ function ixSupSet(key){S.settings.ixSup=S.settings.ixSup||{};if(!S.settings.ixSu
 function ixAutoCounted(e){return !(e.src==='routine'&&!e.edited)}
 function ixAutoSub(e,k){if(!ixAutoOn()||k>todayKey()||(S.settings.ixAutoFrom&&k<S.settings.ixAutoFrom)||!ixAutoCounted(e))return '';const m=ixAutoMatch(ixList().filter(x=>x.type!=='travel'),e.text);return m?` · ${esc(m.icon||'⭐')} ${esc(m.name)}에 자동 기록`:''}
 function ixAutoSoon(wid){if(!ixAutoOn())return;ixAutoWeeks.add(wid);clearTimeout(ixAutoT);ixAutoT=setTimeout(ixAutoRun,900)}
+
+function ixAutoBoot(){if(!ixAutoOn())return;ixAutoSoon('w'+dkey(monday(new Date())))}
+async function ixAutoNow(){
+  const out=[];
+  if(!ixAutoOn()){out.push('자동 기록이 꺼져 있어요. 위의 "자동 기록 사용"을 켜 주세요.');return out}
+  if(!ITEMS_READY){out.push('관심사 데이터를 아직 불러오는 중이에요. 몇 초 뒤에 다시 눌러 주세요.');return out}
+  if(ixAutoBusy){out.push('다른 반영 작업이 진행 중이에요. 잠시 뒤에 다시 눌러 주세요.');return out}
+  const menus=ixList().filter(m=>m.type!=='travel'),mon=monday(new Date()),seen=new Set(),found=[];
+  for(let i=0;i<7;i++){const k=dkey(addDays(mon,i));if(k>todayKey())continue;const d=peekDay(k);const sum={};
+    for(const e of (d&&d.entries)||[]){if(e.text)seen.add(String(e.text).trim());if(!ixAutoCounted(e)){continue}const m=ixAutoMatch(menus,e.text);if(!m)continue;sum[m.name]=(sum[m.name]||0)+(e.e-e.s)}
+    for(const [n,min] of Object.entries(sum))found.push(`${kShort(k)} ${n}에 ${dur(min)}`)}
+  if(!found.length){
+    out.push('이번 주 시간표에서 자동 기록 키워드에 맞는 칸을 찾지 못했어요.');
+    out.push('시간표에 적힌 한 일: '+([...seen].slice(0,12).join(', ')||'(없음)'));
+    out.push('키워드: '+menus.map(m=>`${m.name}[${String(ixAutoKwRaw(m)).split(',').map(x=>x.trim()).filter(Boolean).join(', ')||'없음'}]`).join(' / '));
+    out.push('반복 일과로 들어간 칸과 오늘 이후 날짜는 세지 않아요.');
+    return out}
+  ixAutoWeeks.add('w'+dkey(mon));ixAutoEdit=true;ixAutoIgnoreFrom=true;
+  clearTimeout(ixAutoT);
+  const before=JSON.stringify(Object.values(ITEMS).map(it=>[it.id,(it.logs||[]).map(l=>l.min),it.durMin]));
+  try{await ixAutoRun()}finally{ixAutoIgnoreFrom=false}
+  const after=JSON.stringify(Object.values(ITEMS).map(it=>[it.id,(it.logs||[]).map(l=>l.min),it.durMin]));
+  out.push('찾은 칸: '+found.join(' · '));
+  out.push(before===after?'이미 모두 반영되어 있어요. (관심사 화면에서 "제목 미정" 기록을 확인해 보세요)':'관심사에 반영했어요.');
+  const sup=S.settings.ixSup||{};if(Object.keys(sup).length)out.push('취소해 둔 날은 건너뛰어요.');
+  return out}
 async function ixAutoRun(){
   if(!ITEMS_READY||AUTH.state!=='ready'){clearTimeout(ixAutoT);ixAutoT=setTimeout(ixAutoRun,2500);return}
   if(ixAutoBusy){clearTimeout(ixAutoT);ixAutoT=setTimeout(ixAutoRun,800);return}
   const weeks=[...ixAutoWeeks];ixAutoWeeks.clear();if(!weeks.length||!ixAutoOn())return;
-  ixAutoBusy=true;const created=[];
+  ixAutoNoDel=!ixAutoEdit;ixAutoEdit=false;ixAutoBusy=true;const created=[];
   try{
     if(!S.settings.ixAutoFrom){S.settings.ixAutoFrom=todayKey();touch('settings')}
-    for(const wid of weeks){const mon=fromKey(wid.slice(1));for(let i=0;i<7;i++){const k=dkey(addDays(mon,i));if(k>todayKey()||k<S.settings.ixAutoFrom)continue;await ixAutoDay(k,created)}}
-  }catch(e){console.warn('ixAuto',e)}finally{ixAutoBusy=false}
+    for(const wid of weeks){const mon=fromKey(wid.slice(1));for(let i=0;i<7;i++){const k=dkey(addDays(mon,i));if(k>todayKey()||(!ixAutoIgnoreFrom&&k<S.settings.ixAutoFrom))continue;await ixAutoDay(k,created)}}
+  }catch(e){console.warn('ixAuto',e)}finally{ixAutoBusy=false;ixAutoNoDel=false}
   if(created.length===1)toast(created[0].msg,'취소',created[0].undo);else if(created.length>1)toast(`관심사 ${created.length}건을 자동 기록했어요`);
   if(created.length&&!dragging&&$('#modal').hidden&&(UI.view==='interest'||UI.view==='day'))renderSoft();
 }
@@ -3180,7 +3206,7 @@ async function ixAutoLog(m,k,min,created){
     if(target.auto&&!target.title&&target.date>k)target.date=k;
     await putItem(target);
     created.push({msg:`${m.icon||'⭐'} ${m.name}에 ${dur(min)}을 자동 기록했어요`,undo:()=>{ixSupSet(sk);ixAutoLog(m,k,0,[]).then(()=>{if($('#modal').hidden)renderSoft()})}});
-  }else if(hit){
+  }else if(hit&&!ixAutoNoDel){
     const l=hit.l,it=hit.it;
     if(!l.text&&!l.quote&&!l.page){it.logs=it.logs.filter(x=>x!==l);
       if(it.auto&&!it.title&&!it.logs.length&&!it.review&&!it.oneLine&&!(it.photos||[]).length)await dropItem(it.id);else await putItem(it)}
@@ -3198,7 +3224,7 @@ async function ixAutoExercise(m,k,groups,created){
     f.title=exTitle(f);f.sub=[dur(f.durMin),exDist(f)].filter(Boolean).join(' · ');await putItem(f);
     created.push({msg:`${m.icon||'🏃'} ${f.title} ${dur(g.min)}을 ${m.name}에 자동 기록했어요`,undo:()=>{ixSupSet(sk);dropItem(f.id).then(()=>{if($('#modal').hidden)renderSoft()})}});
   }
-  for(const ex of items.filter(it=>it.auto&&!it.autoEdited&&it.autoKey&&!(it.autoKey in groups)))await dropItem(ex.id);
+  if(!ixAutoNoDel)for(const ex of items.filter(it=>it.auto&&!it.autoEdited&&it.autoKey&&!(it.autoKey in groups)))await dropItem(ex.id);
 }
 
 function starsHTML(r){r=+r||0;return `<span class="stars" aria-label="별점 ${r}점"><span style="width:${r/5*100}%">★★★★★</span>★★★★★</span>`}
@@ -3514,10 +3540,12 @@ function openIxManage(){
       <p class="hint">맛집이나 캠핑처럼 장소가 중요하면 "여행형 (지도)", 웹툰이나 오디오북은 "책형", 공연이나 전시는 "일반형"을 고르세요.</p></div>
     <div class="field"><span>시간표에서 자동 기록 <small>한 일에 아래 단어가 들어 있으면 그날 시간을 모아 관심사에 한 번만 기록해요 (오늘까지, 반복 일과 제외)</small></span>
       <label class="agree" style="margin:0 0 6px"><input type="checkbox" class="chk" id="ixAutoOn" ${ixAutoOn()?'checked':''}> <span>자동 기록 사용</span></label>
-      ${list.filter(x=>x.type!=='travel').map(x=>`<label class="field" style="margin:0 0 6px"><span>${esc(x.icon||'⭐')} ${esc(x.name)}</span><input class="ixkw" data-m="${x.id}" value="${esc(ixAutoKwRaw(x))}" placeholder="쉼표로 구분 (비우면 사용 안 함)"></label>`).join('')}</div>
+      ${list.filter(x=>x.type!=='travel').map(x=>`<label class="field" style="margin:0 0 6px"><span>${esc(x.icon||'⭐')} ${esc(x.name)}</span><input class="ixkw" data-m="${x.id}" value="${esc(ixAutoKwRaw(x))}" placeholder="쉼표로 구분 (비우면 사용 안 함)"></label>`).join('')}
+      <div class="btnrow" style="margin-top:6px"><button type="button" class="ghost" id="ixAutoNow">지금 이번 주 시간표를 관심사에 반영하기</button></div><div id="ixAutoMsg" class="hint" style="margin:6px 0 0;white-space:pre-line"></div></div>
     <div class="mfoot"><span class="sp"></span><button class="primary" data-x>닫기</button></div>`);
   onModalClose=()=>{if(UI.view==='interest')renderInterest()};
   $('#ixAutoOn').onchange=e=>{S.settings.ixAuto=e.target.checked;touch('settings')};
+  $('#ixAutoNow').onclick=async()=>{const b=$('#ixAutoNow');b.disabled=true;$('#ixAutoMsg').textContent='확인하는 중…';try{const r=await ixAutoNow();$('#ixAutoMsg').textContent=r.join('\n')}catch(e){$('#ixAutoMsg').textContent='반영 중 문제가 생겼어요: '+(e&&e.message||e)}b.disabled=false};
   box.querySelectorAll('.ixkw').forEach(inp=>inp.oninput=()=>{S.settings.ixKw=S.settings.ixKw||{};S.settings.ixKw[inp.dataset.m]=inp.value;touch('settings')});
   box.querySelectorAll('.ixmlist li').forEach(li=>{const i=+li.dataset.i,x=list[i];
     li.querySelector('.ixicon').oninput=e=>{x.icon=e.target.value;touch('settings')};li.querySelector('.ixname').oninput=e=>{x.name=e.target.value||'이름 없음';touch('settings')};
