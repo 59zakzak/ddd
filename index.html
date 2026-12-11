@@ -911,6 +911,8 @@ html[data-font="clear"] .abslogan{font-size:24px;font-weight:600}
 .rtcr{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rtcr input[type=text]{flex:1;min-width:120px}
 .rtpal{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+
+.exauto{font-style:normal;font-weight:600;font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -3313,7 +3315,7 @@ function drawExerciseBody(cur){
      <section class="sheet"><h3>이번 달</h3><div class="exbig"><b>${mo.n}</b>회 · <b>${dur(mo.min)}</b></div><div class="exchips">${chips(mo)}</div></section></div>
     <section class="sheet" style="margin:10px 0"><h3 style="margin:0 0 6px">최근 8주 운동 시간</h3><div class="cbox" style="height:220px"><canvas id="exChart"></canvas></div></section>
     <p class="hint">삼성헬스·구글 헬스(Health Connect)는 웹에서 바로 가져올 수 없어서 직접 입력해요. 시작 시각을 넣으면 하루 화면의 Do 시간표에도 함께 칠해져요.</p>
-    ${all.length?`<div class="exlist">${all.map(it=>{const sp=sportOf(it.sport);const st=exStat(it);return `<button class="exrow" data-it="${it.id}"><span class="exi">${sp.i}</span><span class="exm"><b>${esc(exTitle(it))}</b><small>${kShort(it.date)}${it.start?' '+it.start:''} · ${dur(+it.durMin||0)}${exDist(it)?' · '+exDist(it):''}${st?' · '+st:''}${it.kcal?` · ${it.kcal}kcal`:''}${it.steps?` · ${Number(it.steps).toLocaleString()}보`:''}${it.elev?` · ↗${it.elev}m`:''}</small>${it.review?`<i>${esc(it.review).slice(0,80)}</i>`:''}</span>${(it.photos||[]).length?`<img src="${it.photos[0]}" alt="">`:''}</button>`}).join('')}</div>`:`<div class="sheet empty">아직 운동 기록이 없어요. 위의 "＋ ${esc(cur.name)} 기록"으로 시작해 보세요.</div>`}`;
+    ${all.length?`<div class="exlist">${all.map(it=>{const sp=sportOf(it.sport);const st=exStat(it);return `<button class="exrow" data-it="${it.id}"><span class="exi">${sp.i}</span><span class="exm"><b>${esc(exTitle(it))}${it.auto?' <em class="exauto">⚙ 자동</em>':''}</b><small>${kShort(it.date)}${it.start?' '+it.start:''} · ${dur(+it.durMin||0)}${exDist(it)?' · '+exDist(it):''}${st?' · '+st:''}${it.kcal?` · ${it.kcal}kcal`:''}${it.steps?` · ${Number(it.steps).toLocaleString()}보`:''}${it.elev?` · ↗${it.elev}m`:''}</small>${it.review?`<i>${esc(it.review).slice(0,80)}</i>`:''}</span>${(it.photos||[]).length?`<img src="${it.photos[0]}" alt="">`:''}</button>`}).join('')}</div>`:`<div class="sheet empty">아직 운동 기록이 없어요. 위의 "＋ ${esc(cur.name)} 기록"으로 시작해 보세요.</div>`}`;
   body.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>openExercise(cur.id,b.dataset.it));
   if(window.Chart){const weeks=[];const start=addDays(monday(new Date()),-49);for(let i=0;i<8;i++)weeks.push(addDays(start,i*7));
     const used=[...new Set(all.map(it=>it.sport||'etc'))];const cs=getComputedStyle(document.documentElement);const muted=cs.getPropertyValue('--muted').trim(),line=cs.getPropertyValue('--line').trim();
@@ -3460,7 +3462,7 @@ function drawIxBody(cur){
 }
 function ixCard(it,cur){const T=IX_TYPES[cur.type]||IX_TYPES.custom;const img=(it.photos&&it.photos[0])||(it.ext&&it.ext.cover)||'';const st=T.statuses&&it.status?((T.statuses.find(s=>s[0]===it.status)||[])[1]||''):'';
   const where=(it.places||[]).map(p=>p.name).slice(0,3).join(', ');const nl=(it.logs||[]).length;
-  return `<button class="ixcard" data-it="${it.id}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ixnoimg">${esc(cur.icon||'⭐')}</span>`}<span class="ixmeta"><b>${cur.type==='travel'?(itemRegion(it)==='abroad'?'🌏 ':'🇰🇷 '):''}${esc(itTitle(it))}</b>${it.auto&&!it.title?`<small>⚙ 시간표에서 자동 기록 · ${it.pick?'읽는(보는) 중인 것이 여러 개예요. 어떤 것인지 정해 주세요':'제목과 별점은 나중에 채워 주세요'}</small>`:''}${it.sub||where?`<small>${esc(it.sub||where)}</small>`:''}${it.rating?starsHTML(it.rating):''}${it.oneLine?`<i>${esc(it.oneLine)}</i>`:''}<small>${[st,it.date?kShort(it.date)+(it.date2&&it.date2!==it.date?' – '+kShort(it.date2):''):'',nl?`📝 ${nl}`:''].filter(Boolean).join(' · ')}</small></span></button>`}
+  return `<button class="ixcard" data-it="${it.id}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ixnoimg">${esc(cur.icon||'⭐')}</span>`}<span class="ixmeta"><b>${cur.type==='travel'?(itemRegion(it)==='abroad'?'🌏 ':'🇰🇷 '):''}${esc(itTitle(it))}</b>${it.auto&&!it.title?`<small>⚙ 자동 기록 · ${it.pick?'어떤 것인지 정해 주세요':'제목을 정해 주세요'}</small>`:''}${it.sub||where?`<small>${esc(it.sub||where)}</small>`:''}${it.rating?starsHTML(it.rating):''}${it.oneLine?`<i>${esc(it.oneLine)}</i>`:''}<small>${[st,it.date?kShort(it.date)+(it.date2&&it.date2!==it.date?' – '+kShort(it.date2):''):'',nl?`📝 ${nl}`:''].filter(Boolean).join(' · ')}</small></span></button>`}
 function openItem(iid,id,preset){
   const cur=ixList().find(x=>x.id===iid);if(!cur)return;if(cur.type==='exercise')return openExercise(iid,id,preset);
   const T=IX_TYPES[cur.type]||IX_TYPES.custom;const ex=id?ITEMS[id]:null;
