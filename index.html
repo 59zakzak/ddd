@@ -829,9 +829,24 @@ html,body{max-width:100%;overflow-x:hidden}
 .rtchip{display:flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--sheet);border-radius:999px;padding:3px 10px 3px 6px;position:relative;cursor:pointer;color:var(--ink)}
 .rtchip[hidden]{display:none}
 .rtchip .rte{font-size:18px}.rtchip .rtt{display:flex;align-items:baseline;gap:2px}.rtchip .rtt b{font-size:15px;font-variant-numeric:tabular-nums}.rtchip .rtt small{font-size:11px;color:var(--muted)}
-.rtbar{display:block;height:4px;border-radius:2px;background:var(--bg);overflow:hidden;width:44px}.rtbar em{display:block;height:100%;background:linear-gradient(90deg,var(--c-design),var(--c-do),var(--c-dev))}
-.rtbar.big{width:100%;height:8px;margin:6px 0 2px}
-@media (max-width:600px){.rtchip .rtt small,.rtchip .rtbar{display:none}.rtchip{padding:3px 8px}}
+.rtbar{display:block;position:relative;height:9px;border-radius:5px;background:var(--line2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden;width:96px}
+.rtbar em{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--c-design),var(--c-do));box-shadow:0 0 0 1px rgba(0,0,0,.08) inset}
+.rtbar u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--sheet);opacity:.85;pointer-events:none}
+.rtbar.big{width:100%;height:16px;border-radius:8px;margin:8px 0 2px}
+.rtbar.big em{border-radius:8px}
+.rtbar.big u{width:2px}
+.rtbar s{position:absolute;top:-1px;bottom:-1px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 1px var(--sheet)}
+.rtchip .rtcol{display:flex;flex-direction:column;gap:3px}
+.rtchip .rtt .rtrem{margin-left:4px;color:var(--ink);font-weight:600}
+.rtjour{margin:10px 0 6px}
+.rtjh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}
+.rtjh b{font-size:16px;font-variant-numeric:tabular-nums}
+.rtstg{display:flex;margin-top:2px}
+.rtstg span{text-align:center;font-size:13px;opacity:.45;line-height:1.5;overflow:hidden}
+.rtstg span.on{opacity:1;font-size:15px}
+.rtnext{margin-top:8px;padding:8px 10px;border:1px dashed var(--line2);border-radius:10px;font-size:13px}
+@media (max-width:900px){.rtchip .rtt .rtrem{display:none}}
+@media (max-width:600px){.rtchip .rtt .rtu{display:none}.rtchip{padding:3px 8px}.rtbar{width:56px;height:8px}}
 .ring{border:1px dashed var(--line2);border-radius:10px;padding:6px 8px;margin:4px 0 8px}
 .ringh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}.ringh small{color:var(--muted)}
 .ringc{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.ringc span{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--bg);color:var(--muted)}
@@ -3804,8 +3819,9 @@ function rtProcess(){
 }
 function weekGain(mon){const a=dkey(mon),b=dkey(addDays(mon,6));return r2(RT().log.filter(l=>l.day>=a&&l.day<=b).reduce((s,l)=>s+l.g,0))}
 function rtChip(){const c=$('#rtChip');if(!c)return;const rt=RT();if(!rtOn()||!rt||appBlocked()){c.hidden=true;return}const i=rtLevel(rt.score),L=RT_LEVELS[i],nx=RT_LEVELS[i+1];
-  const pct=nx?Math.max(3,(rt.score-L[0])/(nx[0]-L[0])*100):100;const idle=(rt.miss||0)>3;
-  c.hidden=false;c.innerHTML=`<span class="rte">${L[1]}${idle?'🚧':''}</span><span class="rtt"><b>${fmtS(rt.score)}</b><small>걸음</small></span><i class="rtbar"><em style="width:${pct}%"></em></i>`;c.title=`루틴 ${fmtS(rt.score)}걸음 · ${L[2]}`;c.onclick=openRtPanel}
+  const tot=Math.max(2,Math.min(100,rt.score));const idle=(rt.miss||0)>3;const ticks=RT_LEVELS.slice(1).map(l=>`<u style="left:${l[0]}%"></u>`).join('');
+  c.hidden=false;c.innerHTML=`<span class="rte">${L[1]}${idle?'🚧':''}</span><span class="rtcol"><span class="rtt"><b>${fmtS(rt.score)}</b><small>/ 100<span class="rtu">걸음</span></small><small class="rtrem">남은 ${fmtS(Math.max(0,100-rt.score))}</small></span><i class="rtbar"><em style="width:${tot}%"></em>${ticks}</i></span>`;
+  c.title=`루틴 ${fmtS(rt.score)} / 100걸음 · 남은 ${fmtS(Math.max(0,100-rt.score))}걸음 · ${L[2]}${nx?` · 다음 단계(${nx[2]})까지 ${fmtS(nx[0]-rt.score)}걸음`:''}`;c.onclick=openRtPanel}
 function drawRing(){const el=$('#rtRing');if(!el)return;const rt=RT();if(!rtOn()||!rt){el.innerHTML='';return}const k=dkey(UI.date);const f=dayFacts(k);const isLive=k>=dkey(addDays(new Date(),-1))&&k>=rt.start;
   const got=r2(rt.log.filter(l=>l.day===k&&l.g>0&&/고리$/.test(l.r)).reduce((s,l)=>s+l.g,0));
   el.innerHTML=`<div class="ring"><div class="ringh"><b>오늘의 고리</b><small>${isLive?`고리 +${fmtS(got)} / 0.5걸음`:'지난 날은 걸음이 바뀌지 않아요'}</small></div><div class="ringc">${DAYKEYS.map(([key,lab,hint])=>`<span class="${f[key]?'on':''}" title="${hint}">${f[key]?'✓':'○'} ${lab}</span>`).join('')}</div></div>`}
@@ -3821,7 +3837,11 @@ function showCele(){if(rtCeleOn||!rtCele.length||!$('#modal').hidden)return;cons
 function openRtPanel(){const rt=RT();if(!rt)return;const i=rtLevel(rt.score),L=RT_LEVELS[i],nx=RT_LEVELS[i+1];const X=computeX();const own=Object.keys(rt.badges).length;
   const k=todayKey();const f=dayFacts(k);const got=r2(rt.log.filter(l=>l.day===k&&l.g>0&&/고리$/.test(l.r)).reduce((s,l)=>s+l.g,0));
   const near=BADGES.filter(b=>!rt.badges[b.id]&&!b.hidden).slice(0,3);
-  const box=openModal(`<div class="rtp"><div class="rtph"><span class="rtpe">${L[1]}</span><div><small>루틴</small><b>${fmtS(rt.score)}<small>걸음</small></b><span>${i+1}단계 · ${L[2]} — ${L[3]}</span>${nx?`<i class="rtbar big"><em style="width:${Math.max(3,(rt.score-L[0])/(nx[0]-L[0])*100)}%"></em></i><small>다음 단계 ${nx[1]} ${nx[2]}까지 ${fmtS(nx[0]-rt.score)}걸음</small>`:'<small>최고 단계예요!</small>'}</div></div>
+  const box=openModal(`<div class="rtp"><div class="rtph"><span class="rtpe">${L[1]}</span><div><small>루틴</small><b>${fmtS(rt.score)}<small> / 100걸음</small></b><span>${i+1}단계 · ${L[2]} — ${L[3]}</span></div></div>
+    <div class="rtjour"><div class="rtjh"><span>전체 여정</span><span>남은 <b>${fmtS(Math.max(0,100-rt.score))}</b>걸음 · ${Math.round(Math.min(100,rt.score))}%</span></div>
+      <i class="rtbar big" role="img" aria-label="전체 100걸음 중 ${fmtS(rt.score)}걸음"><em style="width:${Math.max(2,Math.min(100,rt.score))}%"></em>${RT_LEVELS.slice(1).map(l=>`<u style="left:${l[0]}%"></u>`).join('')}<s style="left:${Math.max(0,Math.min(100,rt.score))}%"></s></i>
+      <div class="rtstg">${RT_LEVELS.map((l,ix)=>{const b=ix<RT_LEVELS.length-1?RT_LEVELS[ix+1][0]:100;return `<span style="flex:${b-l[0]}" class="${ix===i?'on':''}" title="${i===ix?'지금 여기':''} ${l[2]}">${l[1]}</span>`}).join('')}</div></div>
+    ${nx?`<div class="rtnext"><b>가까운 목표</b> · 다음 단계 ${nx[1]} ${nx[2]}까지 <b>${fmtS(nx[0]-rt.score)}걸음</b><i class="rtbar big" style="margin:6px 0 0"><em style="width:${Math.max(3,(rt.score-L[0])/(nx[0]-L[0])*100)}%"></em></i></div>`:'<div class="rtnext">최고 단계예요! 🎉</div>'}
     <div class="rtstats"><span>오늘의 고리<b>+${fmtS(got)}</b><small>하루 최대 0.5</small></span><span>연속 기록<b>${rt.streak||0}일</b><small>최고 ${rt.bestStreak||0}일</small></span><span>이번 주<b>${weekGain(monday(new Date()))>=0?'+':''}${fmtS(weekGain(monday(new Date())))}</b><small>걸음</small></span><span>배지<b>${own}</b><small>/ ${BADGES.length}</small></span></div>
     <div class="ringc" style="margin:8px 0">${DAYKEYS.map(([key,lab,hint])=>`<span class="${f[key]?'on':''}">${f[key]?'✓':'○'} ${lab}<small>${hint}</small></span>`).join('')}</div>
     <div class="subnav" id="rtTabs" style="margin:10px 0 8px"><button data-rt="b" aria-pressed="true">배지</button><button data-rt="s">건축 단계</button><button data-rt="l">걸음 기록</button><button data-rt="h">걸음 얻는 법</button></div><div id="rtBody"></div></div>
